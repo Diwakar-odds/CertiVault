@@ -3,6 +3,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { ApiError } from "../../utils/ApiError.js";
 import { documentStore } from "./document.store.js";
 import { IDocument } from "./document.model.js";
+import { uploadDocumentSchema, updateDocumentSchema } from "./document.validation.js";
 
 export const listDocuments = async (
   req: Request,
@@ -36,10 +37,12 @@ export const uploadDocument = async (
       return next(new ApiError(400, "FILE_REQUIRED", "Select a file to upload"));
     }
 
+    const parsedBody = uploadDocumentSchema.parse(req.body);
+
     const document: IDocument = {
       id: randomUUID(),
       name: req.file.originalname,
-      type: String(req.body.type || "Other"),
+      type: parsedBody.type,
       size: req.file.size,
       status: "pending",
       owner: "Krishna Kumar",
@@ -66,10 +69,12 @@ export const verifyDocument = async (
       return next(new ApiError(404, "DOCUMENT_NOT_FOUND", "Document was not found"));
     }
 
-    const updated = await documentStore.update(id, {
+    const updatePayload = updateDocumentSchema.parse({
       status: "verified",
       verifiedAt: new Date().toISOString(),
     });
+
+    const updated = await documentStore.update(id, updatePayload);
 
     res.json({ data: updated });
   } catch (error) {
